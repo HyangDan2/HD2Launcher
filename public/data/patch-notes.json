@@ -1,5 +1,67 @@
 [
   {
+    "id": "sync-2026-11-29",
+    "version": "2026.11.29",
+    "date": "2026-11-29 09:10 KST",
+    "target": "Web-HQ",
+    "title": "04:00 정기 동기화 및 패치 기록",
+    "summary": "최근 24시간 동안 반영된 변경사항 13건을 기록했습니다.",
+    "changes": [
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/HyangDan2.github.io] chore(data): refresh the latest updates snapshot"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/HyangDan2.github.io] chore(data): refresh the latest updates snapshot"
+      },
+      {
+        "type": "NEW",
+        "text": "[Web-HQ/HyangDan2.github.io] feat(nav): shared Apps/Play catalog sync across the six hubs"
+      },
+      {
+        "type": "NEW",
+        "text": "[Web-HQ/ApplicationHub] feat(nav): load the shared Apps/Play catalog sync script"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/ApplicationHub] catalog: publish Statelia v1.0.0 as a stable release"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/ApplicationHub] catalog: publish the official Statelia contact and home page"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/ApplicationHub] catalog: register Statelia (PKPilot0018)"
+      },
+      {
+        "type": "NEW",
+        "text": "[Web-HQ/GameHub] feat(nav): Statelia in the Apps menu and the shared catalog sync"
+      },
+      {
+        "type": "NEW",
+        "text": "[Web-HQ/TechnicalHub] feat(nav): Statelia and the shared catalog sync on every page"
+      },
+      {
+        "type": "FIX",
+        "text": "[Web-HQ/diary] fix(r21): the summary counted three unverified items; there are four"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/diary] style(statelia): keep the Korean product name out of inline code"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/diary] post: Statelia v1.0.0, one catalog for six hubs, and R2.1 predevelopment"
+      },
+      {
+        "type": "NEW",
+        "text": "[Web-HQ/diary] feat(nav): Statelia in the Apps menu and the shared catalog sync"
+      }
+    ]
+  },
+  {
     "id": "sync-2026-11-28",
     "version": "2026.11.28",
     "date": "2026-11-28 10:44 KST",
