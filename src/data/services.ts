@@ -30,6 +30,16 @@ export const MOMENTS_APP: LauncherApp = {
   url: '/gram/',
 };
 
+export const HYANGDANI_PHOTO_APP: LauncherApp = {
+  id: 'hd2-photo-hyangdani',
+  name: '향단이 포토',
+  subtitle: '향단이 사진 갤러리',
+  category: 'service-hub',
+  iconName: 'Image',
+  gradient: 'from-cyan-400 via-sky-500 to-blue-600',
+  url: '/hd2photo/?feed=hyangdani',
+};
+
 export const ADMIN_WALLPAPER_SRC = `${BASE}wallpapers/admin-bg.webp`;
 
 export const ADMIN_GATE_APP: LauncherApp = {

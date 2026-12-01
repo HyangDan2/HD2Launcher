@@ -21,6 +21,7 @@ import {
   ADMIN_WALLPAPER_SRC,
   CORE_ADMIN_APPS,
   DEFAULT_SERVICES,
+  HYANGDANI_PHOTO_APP,
   LAUNCHER_WALLPAPERS,
   MOMENTS_APP,
 } from './data/services';
@@ -691,6 +692,7 @@ function migrateWallpaperSrc(raw: string | null, fallback: string): string {
                   }}
                   onOpenApps={() => handleChangePage(1)}
                   onOpenMoments={() => handleLaunchApp(MOMENTS_APP)}
+                  onOpenPhotos={() => handleLaunchApp(HYANGDANI_PHOTO_APP)}
                 />}
                 onChangePage={handleChangePage}
                 onEnterEditMode={() => setEditMode(true)}

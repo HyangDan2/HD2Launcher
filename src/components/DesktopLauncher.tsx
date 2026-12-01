@@ -18,7 +18,7 @@ import { IconGlyph } from './IconGlyph';
 import { PagedAppGrid } from './PagedAppGrid';
 import { isMusicApp, MusicPlayerSurface, useMusicLauncher } from './MusicPlayer';
 import { WidgetHome } from './WidgetHome';
-import { MOMENTS_APP } from '../data/services';
+import { HYANGDANI_PHOTO_APP, MOMENTS_APP } from '../data/services';
 import { ADMIN_GATE_START, ADMIN_START, SLOTS_PER_PAGE, TOTAL_SLOTS, WEB_START, isAdminPage } from '../data/layout';
 
 const BASE = import.meta.env.BASE_URL;
@@ -390,6 +390,7 @@ export function DesktopLauncher({
                 }}
                 onOpenApps={() => onChangePage(1)}
                 onOpenMoments={() => handleLaunchApp(MOMENTS_APP)}
+                onOpenPhotos={() => handleLaunchApp(HYANGDANI_PHOTO_APP)}
               />}
               onChangePage={onChangePage}
               onEnterEditMode={onEnterEditMode}

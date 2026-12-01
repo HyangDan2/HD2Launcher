@@ -8,6 +8,7 @@ const photoThumb1 = BASE + 'wallpapers/thumbs/photo-1.webp';
 const photoThumb2 = BASE + 'wallpapers/thumbs/photo-2.webp';
 const photoThumb3 = BASE + 'wallpapers/thumbs/photo-3.webp';
 const GRAM_REFRESH_MS = 60_000;
+const PHOTO_REFRESH_MS = 60_000;
 const PATCH_REFRESH_MS = 300_000;
 
 const tile = 'min-w-0 rounded-2xl border border-white/20 bg-slate-950/85 p-3 text-white shadow-lg backdrop-blur-md';
@@ -15,11 +16,12 @@ const control = 'inline-flex min-h-9 items-center justify-center gap-1 rounded-l
 const heading = 'flex min-w-0 items-center gap-2 text-sm font-semibold';
 const pending = 'shrink-0 text-[11px] text-violet-200';
 
-export function WidgetHome({ active, onOpenLog, onOpenApps, onOpenMoments }: {
+export function WidgetHome({ active, onOpenLog, onOpenApps, onOpenMoments, onOpenPhotos }: {
   active: boolean;
   onOpenLog: () => void;
   onOpenApps: () => void;
   onOpenMoments: () => void;
+  onOpenPhotos: () => void;
 }) {
   const [changes, setChanges] = useState<PatchChange[]>([]);
   const [index, setIndex] = useState(0);
@@ -27,8 +29,37 @@ export function WidgetHome({ active, onOpenLog, onOpenApps, onOpenMoments }: {
   const [loading, setLoading] = useState(true);
   const [gram, setGram] = useState<{ caption: string; image: string; alt: string } | null>(null);
   const [gramStatus, setGramStatus] = useState<'loading' | 'empty' | 'error' | 'ready'>('loading');
+  const [photoThumbs, setPhotoThumbs] = useState<Array<{ thumbUrl: string; title: string }>>([]);
+  const [photoTotal, setPhotoTotal] = useState<number>(0);
   const gramFetchedAtRef = useRef(0);
+  const photoFetchedAtRef = useRef(0);
   const patchFetchedAtRef = useRef(0);
+
+  useEffect(() => {
+    if (!active) return;
+    if (photoFetchedAtRef.current > 0 && Date.now() - photoFetchedAtRef.current < PHOTO_REFRESH_MS) return;
+    const controller = new AbortController();
+    fetch('/hd2photo/api/v1/guest/feed?account=hyangdani&limit=3', { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('HD2Photo feed unavailable');
+        const data = await response.json();
+        if (controller.signal.aborted) return;
+        photoFetchedAtRef.current = Date.now();
+        const items = Array.isArray(data.items) ? data.items : [];
+        setPhotoTotal(Number(data.total) || items.length);
+        setPhotoThumbs(
+          items
+            .slice(0, 3)
+            .filter((it: { thumb_url?: string }) => Boolean(it?.thumb_url))
+            .map((it: { thumb_url: string; title?: string }) => ({
+              thumbUrl: String(it.thumb_url),
+              title: String(it.title || '향단이 포토'),
+            })),
+        );
+      })
+      .catch(() => { /* keep fallback thumbnails */ });
+    return () => controller.abort();
+  }, [active]);
 
   useEffect(() => {
     if (!active) return;
@@ -110,17 +141,17 @@ export function WidgetHome({ active, onOpenLog, onOpenApps, onOpenMoments }: {
           <span className="mt-2 line-clamp-2 text-xs text-slate-200">{gramStatus === 'loading' ? '불러오는 중…' : gramStatus === 'error' ? '피드를 불러올 수 없습니다.' : gramStatus === 'empty' ? '아직 게시물이 없습니다.' : gram?.caption || '향단이의 새 게시물'}</span>
         </button>
 
-        <section className={tile}>
-          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-            <h2 className={heading}><Images className="size-4 shrink-0 text-violet-300" aria-hidden />포토</h2>
-            <span className={pending}>준비 중</span>
-          </div>
+        <button type="button" onClick={onOpenPhotos} className={tile + ' block text-left focus-visible:outline-2 focus-visible:outline-violet-300'}>
+          <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <strong className={heading}><Images className="size-4 shrink-0 text-violet-300" aria-hidden />포토</strong>
+            <span className={pending}>{photoTotal > 0 ? `${photoTotal}장 ↗` : '향단이 ↗'}</span>
+          </span>
           <div className="mt-2 grid h-20 grid-cols-2 grid-rows-2 gap-1 overflow-hidden rounded-lg sm:h-24" aria-hidden>
-            <img src={photoThumb1} alt="" loading="lazy" decoding="async" className="row-span-2 h-full w-full object-cover" draggable={false} />
-            <img src={photoThumb2} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover object-left" draggable={false} />
-            <img src={photoThumb3} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" draggable={false} />
+            <img src={photoThumbs[0]?.thumbUrl || photoThumb1} alt={photoThumbs[0]?.title || ''} loading="lazy" decoding="async" className="row-span-2 h-full w-full object-cover" draggable={false} />
+            <img src={photoThumbs[1]?.thumbUrl || photoThumb2} alt={photoThumbs[1]?.title || ''} loading="lazy" decoding="async" className="h-full w-full object-cover object-left" draggable={false} />
+            <img src={photoThumbs[2]?.thumbUrl || photoThumb3} alt={photoThumbs[2]?.title || ''} loading="lazy" decoding="async" className="h-full w-full object-cover" draggable={false} />
           </div>
-        </section>
+        </button>
 
         <section className={tile + ' col-span-2'} aria-label="음악 플레이어">
           <MusicWidget />
