@@ -1,5 +1,6 @@
-import { RefreshCw, Sparkles } from 'lucide-react';
+import { RefreshCw, RotateCcw, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { hardReloadLauncher } from '../data/version';
 import { PatchNote } from '../types/launcher';
 
 export function UpdateLogView() {
@@ -46,15 +47,26 @@ export function UpdateLogView() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={loadNotes}
-          className="rounded-xl border border-white/10 bg-white/5 p-1.5 text-slate-300 hover:bg-white/10 hover:text-white"
-          title="새로고침"
-          aria-label="새로고침"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => { void hardReloadLauncher(); }}
+            className="inline-flex items-center gap-1 rounded-xl border border-violet-400/30 bg-violet-500/15 px-2.5 py-1.5 text-[11px] font-medium text-violet-200 hover:bg-violet-500/25 hover:text-white"
+            title="런처 캐시 비우고 최신 버전으로 재로드"
+          >
+            <RotateCcw className="h-3 w-3" />
+            <span>앱 새로고침</span>
+          </button>
+          <button
+            type="button"
+            onClick={loadNotes}
+            className="rounded-xl border border-white/10 bg-white/5 p-1.5 text-slate-300 hover:bg-white/10 hover:text-white"
+            title="로그 새로고침"
+            aria-label="새로고침"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
       </div>
 
       <div className="flex-1 space-y-3 overflow-y-auto p-4">

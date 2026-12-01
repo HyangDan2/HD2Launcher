@@ -1,11 +1,10 @@
-import { Music2, Pause, Play } from 'lucide-react';
+import { Disc3, ExternalLink, Music2, Pause, Play } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { broadcastLauncherViewport } from '../data/embed';
 import { attachSameOriginHistoryListeners, IframeHistoryTracker, type FrameWindowLike } from '../data/iframeHistory';
 import { ServiceTopBar } from './ServiceTopBar';
 
 const MUSIC_PATH = '/sona/';
-const DEFAULT_COVER = MUSIC_PATH + 'favicon.svg';
 const MUSIC_APP = {
   name: 'SONA',
   url: MUSIC_PATH,
@@ -13,11 +12,13 @@ const MUSIC_APP = {
   gradient: 'from-violet-500 via-purple-500 to-fuchsia-600',
 };
 
-type Track = { title: string | null; artist: string; artwork: string | null };
+type Track = { title: string | null; artist: string; album?: string; artwork: string | null };
 type MusicWindow = Window & { hd2MusicControls?: { toggle?: () => void; stop: () => void } };
 type MusicContext = {
   track: Track | null;
   playing: boolean;
+  position: number;
+  duration: number;
   mounted: boolean;
   frame: RefObject<HTMLIFrameElement | null>;
   visible: boolean;
@@ -49,11 +50,23 @@ export function useMusicLauncher() {
 
 function cover(value: unknown): string | null {
   if (typeof value !== 'string') return null;
-  if (/^data:image\/(png|jpeg|gif|webp);base64,[a-z\d+/=]+$/i.test(value) && value.length <= 330000) return value;
-  if (/^\/(sona|hd2music)\/api\/v1\/tracks\/[a-f0-9]{24}\/cover$/.test(value)) {
-    return `${value}?w=160`;
+  const trimmed = value.trim();
+  if (/^data:image\/(png|jpeg|gif|webp);base64,[a-z\d+/=]+$/i.test(trimmed) && trimmed.length <= 330000) return trimmed;
+  if (/^\/(sona|hd2music)\/api\/v1\/covers\/[a-f0-9]{24}(\?w=\d+)?$/.test(trimmed)) {
+    return trimmed.includes('?') ? trimmed : `${trimmed}?w=256`;
+  }
+  if (/^\/(sona|hd2music)\/api\/v1\/tracks\/[a-f0-9]{24}\/cover(\?w=\d+)?$/.test(trimmed)) {
+    return trimmed.includes('?') ? trimmed : `${trimmed}?w=256`;
   }
   return null;
+}
+
+function formatTime(sec: number): string {
+  if (!Number.isFinite(sec) || sec <= 0) return '0:00';
+  const total = Math.floor(sec);
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
 }
 
 function stopPlayback(frame: HTMLIFrameElement | null) {
@@ -82,6 +95,8 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const trackerRef = useRef(new IframeHistoryTracker());
   const [track, setTrack] = useState<Track | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [position, setPosition] = useState(0);
+  const [duration, setDuration] = useState(0);
   const [mounted, setMounted] = useState(false);
   const [visible, setVisible] = useState(false);
   const playingRef = useRef(false);
@@ -136,6 +151,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     pausedByAppRef.current = false;
     stopPlayback(frame.current);
     setPlaying(false);
+    setPosition(0);
     setVisible(false);
     setMounted(false);
     opener.current?.focus();
@@ -176,8 +192,12 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         if (!first || controller.signal.aborted) return;
         const title = typeof first.title === 'string' ? first.title : null;
         const artist = typeof first.artist === 'string' ? first.artist : '';
+        const album = typeof first.album === 'string' ? first.album : undefined;
         const artwork = cover(first.cover);
-        setTrack((previous) => previous ?? { title, artist, artwork });
+        if (typeof first.duration === 'number' && first.duration > 0) {
+          setDuration((prev) => prev || first.duration);
+        }
+        setTrack((previous) => previous ?? { title, artist, album, artwork });
       })
       .catch(() => {});
     return () => controller.abort();
@@ -193,9 +213,15 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       const artist = typeof message.artist === 'string' ? message.artist : '';
       const artwork = cover(message.artwork);
       setPlaying(Boolean(message.playing));
+      if (typeof message.position === 'number' && Number.isFinite(message.position)) {
+        setPosition(message.position);
+      }
+      if (typeof message.duration === 'number' && Number.isFinite(message.duration)) {
+        setDuration(message.duration);
+      }
       setTrack((previous) => previous && previous.title === title && previous.artist === artist && previous.artwork === artwork
         ? previous
-        : { title, artist, artwork });
+        : { title, artist, album: previous?.album, artwork });
     };
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
@@ -206,6 +232,8 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       value={{
         track,
         playing,
+        position,
+        duration,
         mounted,
         frame,
         visible,
@@ -270,41 +298,105 @@ export function MusicPlayerSurface({ desktop = false }: { desktop?: boolean }) {
 }
 
 export function MusicWidget() {
-  const { track, playing, mounted, open, toggle } = useMusicLauncher();
+  const { track, playing, position, duration, mounted, open, toggle } = useMusicLauncher();
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [track?.artwork]);
+
+  const hasArt = Boolean(track?.artwork) && !imgFailed;
+  const pct = duration > 0 ? Math.min(100, Math.max(0, (position / duration) * 100)) : 0;
+  const subline = [track?.artist, track?.album].filter(Boolean).join(' · ');
+
   return (
-    <div className="flex w-full min-w-0 items-center gap-1.5 rounded-lg px-1 py-1">
-      <button
-        type="button"
-        onClick={open}
-        aria-label="SONA 전체 플레이어 열기"
-        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg text-left hover:bg-white/10"
-      >
+    <div className="relative overflow-hidden rounded-xl">
+      {hasArt && (
         <img
-          src={track?.artwork ?? DEFAULT_COVER}
+          src={track!.artwork!}
           alt=""
-          className="size-11 shrink-0 rounded-md bg-slate-800 object-cover"
-          onError={(event) => {
-            if (event.currentTarget.getAttribute('src') !== DEFAULT_COVER) event.currentTarget.src = DEFAULT_COVER;
-          }}
+          aria-hidden
+          className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-25 blur-2xl"
         />
-        <span className="min-w-0 flex-1 text-xs">
-          <span className="flex items-center gap-1.5 text-slate-300">
-            <Music2 className="size-3" aria-hidden />
-            <span>SONA</span>
-            {playing && <span className="inline-block size-1.5 rounded-full bg-emerald-400" aria-label="재생 중" />}
+      )}
+      <div className="relative z-10 flex flex-col gap-2.5 p-1">
+        <div className="flex w-full min-w-0 items-center gap-3">
+          <button
+            type="button"
+            onClick={open}
+            aria-label="SONA 전체 플레이어 열기"
+            className="group flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left transition hover:opacity-95 focus-visible:outline-2 focus-visible:outline-violet-300"
+          >
+            {hasArt ? (
+              <img
+                src={track!.artwork!}
+                alt=""
+                onError={() => setImgFailed(true)}
+                className={`size-13 shrink-0 rounded-xl object-cover shadow-lg ring-1 ${
+                  playing ? 'ring-violet-400/60' : 'ring-white/15'
+                }`}
+              />
+            ) : (
+              <span className="grid size-13 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-600/80 via-purple-700/80 to-indigo-900/90 text-violet-100 shadow-lg ring-1 ring-white/15">
+                <Disc3 className={`size-6 ${playing ? 'animate-spin' : ''}`} style={playing ? { animationDuration: '4s' } : undefined} aria-hidden />
+              </span>
+            )}
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-1.5 text-[11px] font-medium text-violet-200/90">
+                <Music2 className="size-3 shrink-0" aria-hidden />
+                <span>SONA</span>
+                {playing ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                    <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
+                    재생 중
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-slate-400">추천 트랙</span>
+                )}
+              </span>
+              <strong className="mt-0.5 block truncate text-sm font-semibold text-white">
+                {track?.title || '음악 보관함'}
+              </strong>
+              <span className="block truncate text-xs text-slate-300">
+                {subline || 'SONA에서 음악 감상하기'}
+              </span>
+            </span>
+          </button>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={toggle}
+              aria-label={mounted ? (playing ? '일시정지' : '재생') : 'SONA 열기'}
+              className="grid size-10 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white shadow-md shadow-violet-950/50 transition hover:brightness-110 active:scale-95 focus-visible:outline-2 focus-visible:outline-violet-300"
+            >
+              {playing ? <Pause className="size-4 fill-current" aria-hidden /> : <Play className="size-4 translate-x-[1px] fill-current" aria-hidden />}
+            </button>
+            <button
+              type="button"
+              onClick={open}
+              aria-label="SONA 열기"
+              title="SONA 열기"
+              className="grid size-9 place-items-center rounded-full border border-white/15 bg-white/5 text-slate-200 transition hover:bg-white/15 hover:text-white active:scale-95 focus-visible:outline-2 focus-visible:outline-violet-300"
+            >
+              <ExternalLink className="size-3.5" aria-hidden />
+            </button>
+          </div>
+        </div>
+
+        {/* Progress / Status Bar */}
+        <div className="flex items-center gap-2 px-0.5">
+          <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/15">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-violet-400 to-fuchsia-400 transition-[width] duration-300"
+              style={{ width: `${duration > 0 ? pct : playing ? 35 : 0}%` }}
+            />
+          </div>
+          <span className="shrink-0 font-mono text-[10px] text-slate-300">
+            {duration > 0 ? `${formatTime(position)} / ${formatTime(duration)}` : 'SONA ↗'}
           </span>
-          <strong className="block truncate">{track?.title || '음악 보관함'}</strong>
-          {track?.artist && <span className="block truncate text-slate-300">{track.artist}</span>}
-        </span>
-      </button>
-      <button
-        type="button"
-        onClick={toggle}
-        aria-label={mounted ? (playing ? '일시정지' : '재생') : 'SONA 열기'}
-        className="grid size-10 shrink-0 place-items-center rounded-lg bg-white/10 text-white transition hover:bg-white/20 active:scale-95"
-      >
-        {playing ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
-      </button>
+        </div>
+      </div>
     </div>
   );
 }

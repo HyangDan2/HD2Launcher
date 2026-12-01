@@ -13,6 +13,7 @@ import { UpdateLogView } from './components/UpdateLogView';
 import { WallpaperModal } from './components/WallpaperModal';
 import { WidgetHome } from './components/WidgetHome';
 import { mergeServerCatalog, readServerCatalog, readWebCatalog } from './data/catalog';
+import { checkForLauncherUpdate, hardReloadLauncher } from './data/version';
 import { DoubleBackExitGuard } from './data/iframeHistory';
 import { ADMIN_START, SLOTS_PER_PAGE, TOTAL_SLOTS, getPageStarts, isAdminPage, placeWebApps } from './data/layout';
 import {
@@ -96,6 +97,28 @@ function Launcher() {
       : false,
   );
   const [ssoAuthenticated, setSsoAuthenticated] = useState(false);
+  const [updateAvailable, setUpdateAvailable] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const runCheck = (force = false) => {
+      checkForLauncherUpdate(force).then((ver) => {
+        if (active && ver) setUpdateAvailable(ver);
+      });
+    };
+    runCheck(true);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') runCheck(false);
+    };
+    const onFocus = () => runCheck(false);
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, []);
 
   useEffect(() => {
     const mq = window.matchMedia(DESKTOP_MEDIA_QUERY);
@@ -768,6 +791,20 @@ function migrateWallpaperSrc(raw: string | null, fallback: string): string {
               }}
             />
           </>
+        )}
+
+        {/* Update Available Banner (PWA Auto-Update) */}
+        {updateAvailable && (
+          <div className="absolute top-3 right-3 left-3 z-50 flex justify-center">
+            <button
+              type="button"
+              onClick={() => { void hardReloadLauncher(); }}
+              className="inline-flex items-center gap-2 rounded-full border border-violet-300/40 bg-violet-950/95 px-4 py-2 text-xs font-semibold text-white shadow-2xl backdrop-blur-xl transition hover:bg-violet-900 active:scale-95"
+            >
+              <span className="inline-block size-2 animate-pulse rounded-full bg-emerald-400" aria-hidden />
+              <span>새 런처 버전이 있습니다 · 탭하여 업데이트</span>
+            </button>
+          </div>
         )}
 
         {/* Toast */}

@@ -6,7 +6,6 @@ import type { PatchChange, PatchNote } from '../types/launcher';
 const BASE = import.meta.env.BASE_URL;
 const photoThumb1 = BASE + 'wallpapers/thumbs/photo-1.webp';
 const photoThumb2 = BASE + 'wallpapers/thumbs/photo-2.webp';
-const photoThumb3 = BASE + 'wallpapers/thumbs/photo-3.webp';
 const GRAM_REFRESH_MS = 60_000;
 const PHOTO_REFRESH_MS = 60_000;
 const PATCH_REFRESH_MS = 300_000;
@@ -29,7 +28,7 @@ export function WidgetHome({ active, onOpenLog, onOpenApps, onOpenMoments, onOpe
   const [loading, setLoading] = useState(true);
   const [gram, setGram] = useState<{ caption: string; image: string; alt: string } | null>(null);
   const [gramStatus, setGramStatus] = useState<'loading' | 'empty' | 'error' | 'ready'>('loading');
-  const [photoThumbs, setPhotoThumbs] = useState<Array<{ thumbUrl: string; title: string }>>([]);
+  const [photoThumbs, setPhotoThumbs] = useState<Array<{ thumbUrl: string; title: string; createdAt?: string }>>([]);
   const [photoTotal, setPhotoTotal] = useState<number>(0);
   const gramFetchedAtRef = useRef(0);
   const photoFetchedAtRef = useRef(0);
@@ -51,9 +50,10 @@ export function WidgetHome({ active, onOpenLog, onOpenApps, onOpenMoments, onOpe
           items
             .slice(0, 3)
             .filter((it: { thumb_url?: string }) => Boolean(it?.thumb_url))
-            .map((it: { thumb_url: string; title?: string }) => ({
+            .map((it: { thumb_url: string; title?: string; created_at?: string }) => ({
               thumbUrl: String(it.thumb_url),
               title: String(it.title || '향단이 포토'),
+              createdAt: typeof it.created_at === 'string' ? it.created_at : undefined,
             })),
         );
       })
@@ -105,6 +105,13 @@ export function WidgetHome({ active, onOpenLog, onOpenApps, onOpenMoments, onOpe
   }, [active, paused, changes.length]);
 
   const change = changes[index];
+  const latestPhotoDate = (() => {
+    const raw = photoThumbs[0]?.createdAt;
+    if (!raw) return null;
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return null;
+    return `${d.getMonth() + 1}월 ${d.getDate()}일 업데이트`;
+  })();
 
   return (
     <section aria-label="위젯 홈" className="flex min-h-0 flex-col overflow-y-auto overscroll-contain px-3 py-2 sm:px-4" onWheel={(event) => {
@@ -132,32 +139,64 @@ export function WidgetHome({ active, onOpenLog, onOpenApps, onOpenMoments, onOpe
           </div>
         </section>
 
-        <button type="button" onClick={onOpenMoments} className={tile + ' block text-left focus-visible:outline-2 focus-visible:outline-violet-300'}>
-          <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-            <strong className={heading}><img src="/gram/moments.png" alt="" className="size-5 shrink-0" />향단이의 Moments</strong>
-            <span className={pending}>피드 보기 ↗</span>
+        <button type="button" onClick={onOpenMoments} className={tile + ' flex flex-col justify-between text-left transition hover:border-white/30 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-violet-300'}>
+          <span className="flex items-center justify-between gap-1.5">
+            <strong className={heading + ' truncate'}><img src="/gram/moments.png" alt="" className="size-4 shrink-0 rounded" />Moments</strong>
+            <span className={pending}>피드 ↗</span>
           </span>
-          {gram && <img src={gram.image} alt={gram.alt} className="mt-2 h-20 w-full rounded-lg object-cover sm:h-24" draggable={false} />}
-          <span className="mt-2 line-clamp-2 text-xs text-slate-200">{gramStatus === 'loading' ? '불러오는 중…' : gramStatus === 'error' ? '피드를 불러올 수 없습니다.' : gramStatus === 'empty' ? '아직 게시물이 없습니다.' : gram?.caption || '향단이의 새 게시물'}</span>
+          {gram ? (
+            <img src={gram.image} alt={gram.alt} className="mt-2 h-24 w-full rounded-xl object-cover object-top ring-1 ring-white/10 sm:h-28" draggable={false} />
+          ) : (
+            <span className="mt-2 grid h-24 w-full place-items-center rounded-xl bg-white/5 text-[11px] text-slate-400 sm:h-28">
+              {gramStatus === 'loading' ? '불러오는 중…' : '피드 준비 중'}
+            </span>
+          )}
+          <span className="mt-2 line-clamp-2 min-h-[2rem] text-xs leading-4 text-slate-200">
+            {gramStatus === 'loading' ? '불러오는 중…' : gramStatus === 'error' ? '피드를 불러올 수 없습니다.' : gramStatus === 'empty' ? '아직 게시물이 없습니다.' : gram?.caption || '향단이의 새 게시물'}
+          </span>
         </button>
 
-        <button type="button" onClick={onOpenPhotos} className={tile + ' block text-left focus-visible:outline-2 focus-visible:outline-violet-300'}>
-          <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-            <strong className={heading}><Images className="size-4 shrink-0 text-violet-300" aria-hidden />포토</strong>
-            <span className={pending}>{photoTotal > 0 ? `${photoTotal}장 ↗` : '향단이 ↗'}</span>
+        <button type="button" onClick={onOpenPhotos} className={tile + ' flex flex-col justify-between text-left transition hover:border-white/30 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-violet-300'}>
+          <span className="flex items-center justify-between gap-1.5">
+            <strong className={heading + ' truncate'}><Images className="size-4 shrink-0 text-violet-300" aria-hidden />포토</strong>
+            <span className={pending}>{photoTotal > 0 ? `${photoTotal}장 ↗` : '열기 ↗'}</span>
           </span>
-          <div className="mt-2 grid h-20 grid-cols-2 grid-rows-2 gap-1 overflow-hidden rounded-lg sm:h-24" aria-hidden>
-            <img src={photoThumbs[0]?.thumbUrl || photoThumb1} alt={photoThumbs[0]?.title || ''} loading="lazy" decoding="async" className="row-span-2 h-full w-full object-cover" draggable={false} />
-            <img src={photoThumbs[1]?.thumbUrl || photoThumb2} alt={photoThumbs[1]?.title || ''} loading="lazy" decoding="async" className="h-full w-full object-cover object-left" draggable={false} />
-            <img src={photoThumbs[2]?.thumbUrl || photoThumb3} alt={photoThumbs[2]?.title || ''} loading="lazy" decoding="async" className="h-full w-full object-cover" draggable={false} />
+          <div className="mt-2 grid h-24 grid-cols-2 gap-1.5 overflow-hidden rounded-xl sm:h-28" aria-hidden>
+            <img
+              src={photoThumbs[0]?.thumbUrl || photoThumb1}
+              alt={photoThumbs[0]?.title || ''}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full rounded-lg object-cover object-top ring-1 ring-white/10"
+              draggable={false}
+            />
+            <img
+              src={photoThumbs[1]?.thumbUrl || photoThumb2}
+              alt={photoThumbs[1]?.title || ''}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full rounded-lg object-cover object-top ring-1 ring-white/10"
+              draggable={false}
+            />
           </div>
+          <span className="mt-2 line-clamp-2 min-h-[2rem] text-xs leading-4 text-slate-300">
+            {latestPhotoDate ? `${latestPhotoDate} · 향단이 갤러리에서 전체 보기` : '향단이 포토 갤러리에서 최신 사진을 확인하세요.'}
+          </span>
         </button>
 
-        <section className={tile + ' col-span-2'} aria-label="음악 플레이어">
+        <section className={tile + ' col-span-2 p-2.5'} aria-label="음악 플레이어">
           <MusicWidget />
         </section>
+
+        <button
+          type="button"
+          onClick={onOpenApps}
+          className="col-span-2 mt-0.5 flex min-h-10 w-full items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-slate-950/75 px-4 text-xs font-medium text-slate-100 shadow-md backdrop-blur-md transition hover:border-white/30 hover:bg-slate-900/85 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-violet-300"
+        >
+          <span>앱 페이지로 이동</span>
+          <ChevronRight className="size-4 text-violet-300" aria-hidden />
+        </button>
       </div>
-      <button type="button" onClick={onOpenApps} className={control + ' ml-auto mt-2 shrink-0 bg-slate-950/80'}>앱 페이지 <ChevronRight className="size-4" /></button>
     </section>
   );
 }
