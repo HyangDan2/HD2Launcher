@@ -1,4 +1,4 @@
-import { Disc3, ExternalLink, Music2, Pause, Play } from 'lucide-react';
+import { Disc3, Music2, Pause, Play } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { broadcastLauncherViewport } from '../data/embed';
 import { attachSameOriginHistoryListeners, IframeHistoryTracker, type FrameWindowLike } from '../data/iframeHistory';
@@ -102,6 +102,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const playingRef = useRef(false);
   const mountedRef = useRef(false);
   const pausedByAppRef = useRef(false);
+  const pendingPlayRef = useRef(false);
   const opener = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -128,8 +129,9 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const toggle = useCallback(() => {
     pausedByAppRef.current = false;
     if (mountedRef.current && togglePlayback(frame.current)) return;
-    open();
-  }, [open]);
+    pendingPlayRef.current = true;
+    setMounted(true);
+  }, []);
 
   const pauseForApp = useCallback(() => {
     if (!mountedRef.current || !playingRef.current) return;
@@ -149,6 +151,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const stop = useCallback(() => {
     trackerRef.current.reset();
     pausedByAppRef.current = false;
+    pendingPlayRef.current = false;
     stopPlayback(frame.current);
     setPlaying(false);
     setPosition(0);
@@ -212,7 +215,14 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       const title = typeof message.title === 'string' ? message.title : null;
       const artist = typeof message.artist === 'string' ? message.artist : '';
       const artwork = cover(message.artwork);
-      setPlaying(Boolean(message.playing));
+      const isPlaying = Boolean(message.playing);
+      setPlaying(isPlaying);
+      if (pendingPlayRef.current && message.ready && !isPlaying) {
+        pendingPlayRef.current = false;
+        togglePlayback(frame.current);
+      } else if (isPlaying) {
+        pendingPlayRef.current = false;
+      }
       if (typeof message.position === 'number' && Number.isFinite(message.position)) {
         setPosition(message.position);
       }
@@ -298,7 +308,7 @@ export function MusicPlayerSurface({ desktop = false }: { desktop?: boolean }) {
 }
 
 export function MusicWidget() {
-  const { track, playing, position, duration, mounted, open, toggle } = useMusicLauncher();
+  const { track, playing, position, duration, open, toggle } = useMusicLauncher();
   const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {
@@ -363,25 +373,14 @@ export function MusicWidget() {
             </span>
           </button>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
-              onClick={toggle}
-              aria-label={mounted ? (playing ? '일시정지' : '재생') : 'SONA 열기'}
-              className="grid size-10 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white shadow-md shadow-violet-950/50 transition hover:brightness-110 active:scale-95 focus-visible:outline-2 focus-visible:outline-violet-300"
-            >
-              {playing ? <Pause className="size-4 fill-current" aria-hidden /> : <Play className="size-4 translate-x-[1px] fill-current" aria-hidden />}
-            </button>
-            <button
-              type="button"
-              onClick={open}
-              aria-label="SONA 열기"
-              title="SONA 열기"
-              className="grid size-9 place-items-center rounded-full border border-white/15 bg-white/5 text-slate-200 transition hover:bg-white/15 hover:text-white active:scale-95 focus-visible:outline-2 focus-visible:outline-violet-300"
-            >
-              <ExternalLink className="size-3.5" aria-hidden />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={toggle}
+            aria-label={playing ? '일시정지' : '재생'}
+            className="grid size-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white shadow-md shadow-violet-950/50 transition hover:brightness-110 active:scale-95 focus-visible:outline-2 focus-visible:outline-violet-300"
+          >
+            {playing ? <Pause className="size-4 fill-current" aria-hidden /> : <Play className="size-4 translate-x-[1px] fill-current" aria-hidden />}
+          </button>
         </div>
 
         {/* Progress / Status Bar */}
