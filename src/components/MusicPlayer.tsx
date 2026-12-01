@@ -1,4 +1,4 @@
-import { Disc3, Music2, Pause, Play } from 'lucide-react';
+import { Disc3, Music2, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { broadcastLauncherViewport } from '../data/embed';
 import { attachSameOriginHistoryListeners, IframeHistoryTracker, type FrameWindowLike } from '../data/iframeHistory';
@@ -12,19 +12,51 @@ const MUSIC_APP = {
   gradient: 'from-violet-500 via-purple-500 to-fuchsia-600',
 };
 
-type Track = { title: string | null; artist: string; album?: string; artwork: string | null };
-type MusicWindow = Window & { hd2MusicControls?: { toggle?: () => void; stop: () => void } };
+type CatalogTrack = {
+  id: string;
+  title: string;
+  artist: string;
+  album?: string;
+  audio: string;
+  artwork: string | null;
+  duration: number;
+};
+
+type Track = {
+  id?: string;
+  title: string | null;
+  artist: string;
+  album?: string;
+  artwork: string | null;
+};
+
+type MusicWindow = Window & {
+  hd2MusicControls?: {
+    toggle?: () => void;
+    stop: () => void;
+    previous?: () => void;
+    next?: () => void;
+    seek?: (seconds: number) => void;
+  };
+};
+
 type MusicContext = {
   track: Track | null;
   playing: boolean;
   position: number;
   duration: number;
+  trackIndex: number;
+  trackCount: number;
+  canSeek: boolean;
   mounted: boolean;
   frame: RefObject<HTMLIFrameElement | null>;
   visible: boolean;
   open: () => void;
   minimize: () => void;
   toggle: () => void;
+  previous: () => void;
+  next: () => void;
+  seek: (seconds: number) => void;
   pauseForApp: () => void;
   resumeAfterApp: () => void;
   stop: () => void;
@@ -32,6 +64,7 @@ type MusicContext = {
   onFrameLoad: () => void;
   resetHistory: () => void;
 };
+
 const Context = createContext<MusicContext | null>(null);
 
 export function isMusicApp(url: string) {
@@ -39,7 +72,9 @@ export function isMusicApp(url: string) {
     const resolved = new URL(url, location.origin);
     const normalized = resolved.pathname.replace(/\/$/, '');
     return resolved.origin === location.origin && (normalized === '/sona' || normalized === '/hd2music');
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }
 
 export function useMusicLauncher() {
@@ -61,6 +96,44 @@ function cover(value: unknown): string | null {
   return null;
 }
 
+function safeAudioUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (/^\/(sona|hd2music)\/api\/v1\/tracks\/[a-f0-9]{24}\/audio$/.test(trimmed)) {
+    return trimmed;
+  }
+  return null;
+}
+
+function parseCatalogTracks(data: unknown): CatalogTrack[] {
+  if (!data || typeof data !== 'object') return [];
+  const obj = data as { recommended?: unknown[]; workspaces?: Array<{ tracks?: unknown[] }> };
+  const rawList: unknown[] = [
+    ...(Array.isArray(obj.recommended) ? obj.recommended : []),
+    ...(Array.isArray(obj.workspaces) ? obj.workspaces.flatMap((ws) => (Array.isArray(ws?.tracks) ? ws.tracks : [])) : []),
+  ];
+  const seen = new Set<string>();
+  const result: CatalogTrack[] = [];
+  for (const item of rawList) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const id = typeof rec.id === 'string' ? rec.id : '';
+    const audio = safeAudioUrl(rec.audio);
+    if (!id || !audio || seen.has(id)) continue;
+    seen.add(id);
+    result.push({
+      id,
+      title: typeof rec.title === 'string' && rec.title.trim() ? rec.title.trim() : '제목 없음',
+      artist: typeof rec.artist === 'string' ? rec.artist.trim() : '',
+      album: typeof rec.album === 'string' && rec.album.trim() ? rec.album.trim() : undefined,
+      audio,
+      artwork: cover(rec.cover),
+      duration: typeof rec.duration === 'number' && Number.isFinite(rec.duration) && rec.duration > 0 ? rec.duration : 0,
+    });
+  }
+  return result;
+}
+
 function formatTime(sec: number): string {
   if (!Number.isFinite(sec) || sec <= 0) return '0:00';
   const total = Math.floor(sec);
@@ -69,7 +142,7 @@ function formatTime(sec: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-function stopPlayback(frame: HTMLIFrameElement | null) {
+function stopIframePlayback(frame: HTMLIFrameElement | null) {
   try {
     (frame?.contentWindow as MusicWindow | null)?.hd2MusicControls?.stop();
   } catch {
@@ -77,7 +150,7 @@ function stopPlayback(frame: HTMLIFrameElement | null) {
   }
 }
 
-function togglePlayback(frame: HTMLIFrameElement | null): boolean {
+function toggleIframePlayback(frame: HTMLIFrameElement | null): boolean {
   try {
     const fn = (frame?.contentWindow as MusicWindow | null)?.hd2MusicControls?.toggle;
     if (typeof fn === 'function') {
@@ -92,18 +165,34 @@ function togglePlayback(frame: HTMLIFrameElement | null): boolean {
 
 export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const trackerRef = useRef(new IframeHistoryTracker());
+
+  const [playlist, setPlaylist] = useState<CatalogTrack[]>([]);
+  const [trackIndex, setTrackIndex] = useState(0);
   const [track, setTrack] = useState<Track | null>(null);
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
   const [mounted, setMounted] = useState(false);
   const [visible, setVisible] = useState(false);
+  const [iframeActive, setIframeActive] = useState(false);
+
+  const playlistRef = useRef<CatalogTrack[]>([]);
+  const trackIndexRef = useRef(0);
   const playingRef = useRef(false);
   const mountedRef = useRef(false);
+  const iframeActiveRef = useRef(false);
   const pausedByAppRef = useRef(false);
-  const pendingPlayRef = useRef(false);
   const opener = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    playlistRef.current = playlist;
+  }, [playlist]);
+
+  useEffect(() => {
+    trackIndexRef.current = trackIndex;
+  }, [trackIndex]);
 
   useEffect(() => {
     playingRef.current = playing;
@@ -113,13 +202,131 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     mountedRef.current = mounted;
   }, [mounted]);
 
+  useEffect(() => {
+    iframeActiveRef.current = iframeActive;
+  }, [iframeActive]);
+
+  const ensureAudio = useCallback(() => {
+    if (!audioRef.current) {
+      const audio = new Audio();
+      audio.preload = 'metadata';
+      audioRef.current = audio;
+    }
+    return audioRef.current;
+  }, []);
+
+  const pauseNativeAudio = useCallback(() => {
+    const audio = audioRef.current;
+    if (audio && !audio.paused) {
+      audio.pause();
+    }
+  }, []);
+
+  const loadAndPlayIndex = useCallback(
+    (index: number, shouldPlay: boolean) => {
+      const list = playlistRef.current;
+      if (list.length === 0) return;
+      const safeIndex = ((index % list.length) + list.length) % list.length;
+      const item = list[safeIndex];
+      const audio = ensureAudio();
+
+      if (mountedRef.current) {
+        stopIframePlayback(frame.current);
+      }
+      setIframeActive(false);
+      iframeActiveRef.current = false;
+
+      setTrackIndex(safeIndex);
+      trackIndexRef.current = safeIndex;
+      setTrack({
+        id: item.id,
+        title: item.title,
+        artist: item.artist,
+        album: item.album,
+        artwork: item.artwork,
+      });
+      setPosition(0);
+      setDuration(item.duration);
+
+      const resolvedSrc = new URL(item.audio, location.origin).href;
+      if (audio.src !== resolvedSrc) {
+        audio.src = resolvedSrc;
+      } else {
+        audio.currentTime = 0;
+      }
+
+      if (shouldPlay) {
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => {
+            setPlaying(false);
+          });
+        }
+      } else {
+        audio.pause();
+        setPlaying(false);
+      }
+    },
+    [ensureAudio],
+  );
+
+  // Bind native <audio> lifecycle events once
+  useEffect(() => {
+    const audio = ensureAudio();
+    const onPlay = () => {
+      if (!iframeActiveRef.current) setPlaying(true);
+    };
+    const onPause = () => {
+      if (!iframeActiveRef.current) setPlaying(false);
+    };
+    const onTimeUpdate = () => {
+      if (!iframeActiveRef.current) {
+        setPosition(audio.currentTime || 0);
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+          setDuration(audio.duration);
+        }
+      }
+    };
+    const onLoadedMetadata = () => {
+      if (!iframeActiveRef.current && Number.isFinite(audio.duration) && audio.duration > 0) {
+        setDuration(audio.duration);
+      }
+    };
+    const onEnded = () => {
+      if (!iframeActiveRef.current && playlistRef.current.length > 0) {
+        loadAndPlayIndex(trackIndexRef.current + 1, true);
+      }
+    };
+    const onError = () => {
+      if (!iframeActiveRef.current) setPlaying(false);
+    };
+
+    audio.addEventListener('play', onPlay);
+    audio.addEventListener('pause', onPause);
+    audio.addEventListener('timeupdate', onTimeUpdate);
+    audio.addEventListener('loadedmetadata', onLoadedMetadata);
+    audio.addEventListener('ended', onEnded);
+    audio.addEventListener('error', onError);
+
+    return () => {
+      audio.removeEventListener('play', onPlay);
+      audio.removeEventListener('pause', onPause);
+      audio.removeEventListener('timeupdate', onTimeUpdate);
+      audio.removeEventListener('loadedmetadata', onLoadedMetadata);
+      audio.removeEventListener('ended', onEnded);
+      audio.removeEventListener('error', onError);
+      audio.pause();
+    };
+  }, [ensureAudio, loadAndPlayIndex]);
+
   const open = useCallback(() => {
     trackerRef.current.reset();
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     pausedByAppRef.current = false;
+    pauseNativeAudio();
     setMounted(true);
     setVisible(true);
-  }, []);
+  }, [pauseNativeAudio]);
 
   const minimize = useCallback(() => {
     trackerRef.current.reset();
@@ -128,38 +335,125 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
   const toggle = useCallback(() => {
     pausedByAppRef.current = false;
-    if (mountedRef.current && togglePlayback(frame.current)) return;
-    pendingPlayRef.current = true;
-    setMounted(true);
-  }, []);
+    if (iframeActiveRef.current && mountedRef.current && toggleIframePlayback(frame.current)) {
+      return;
+    }
+    const list = playlistRef.current;
+    if (list.length === 0) {
+      open();
+      return;
+    }
+    const audio = ensureAudio();
+    const current = list[trackIndexRef.current] ?? list[0];
+    const resolvedSrc = new URL(current.audio, location.origin).href;
+    if (audio.src !== resolvedSrc) {
+      loadAndPlayIndex(trackIndexRef.current, true);
+      return;
+    }
+    if (audio.paused) {
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => setPlaying(false));
+      }
+    } else {
+      audio.pause();
+    }
+  }, [ensureAudio, loadAndPlayIndex, open]);
+
+  const previous = useCallback(() => {
+    pausedByAppRef.current = false;
+    if (iframeActiveRef.current && mountedRef.current) {
+      const fn = (frame.current?.contentWindow as MusicWindow | null)?.hd2MusicControls?.previous;
+      if (typeof fn === 'function') {
+        fn();
+        return;
+      }
+    }
+    const audio = ensureAudio();
+    if (!iframeActiveRef.current && audio.currentTime > 3) {
+      audio.currentTime = 0;
+      setPosition(0);
+      return;
+    }
+    loadAndPlayIndex(trackIndexRef.current - 1, playingRef.current);
+  }, [ensureAudio, loadAndPlayIndex]);
+
+  const next = useCallback(() => {
+    pausedByAppRef.current = false;
+    if (iframeActiveRef.current && mountedRef.current) {
+      const fn = (frame.current?.contentWindow as MusicWindow | null)?.hd2MusicControls?.next;
+      if (typeof fn === 'function') {
+        fn();
+        return;
+      }
+    }
+    loadAndPlayIndex(trackIndexRef.current + 1, playingRef.current);
+  }, [loadAndPlayIndex]);
+
+  const seek = useCallback(
+    (seconds: number) => {
+      if (!Number.isFinite(seconds)) return;
+      if (iframeActiveRef.current && mountedRef.current) {
+        const fn = (frame.current?.contentWindow as MusicWindow | null)?.hd2MusicControls?.seek;
+        if (typeof fn === 'function') {
+          fn(seconds);
+        }
+        return;
+      }
+      const audio = audioRef.current;
+      if (!audio) return;
+      const maxDur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : duration;
+      const clamped = Math.max(0, Math.min(maxDur || seconds, seconds));
+      audio.currentTime = clamped;
+      setPosition(clamped);
+    },
+    [duration],
+  );
 
   const pauseForApp = useCallback(() => {
-    if (!mountedRef.current || !playingRef.current) return;
-    if (togglePlayback(frame.current)) {
+    if (!playingRef.current) return;
+    if (iframeActiveRef.current && mountedRef.current) {
+      if (toggleIframePlayback(frame.current)) {
+        pausedByAppRef.current = true;
+      }
+      return;
+    }
+    const audio = audioRef.current;
+    if (audio && !audio.paused) {
+      audio.pause();
       pausedByAppRef.current = true;
     }
   }, []);
 
   const resumeAfterApp = useCallback(() => {
-    if (!mountedRef.current || !pausedByAppRef.current) return;
+    if (!pausedByAppRef.current) return;
     pausedByAppRef.current = false;
-    if (!playingRef.current) {
-      togglePlayback(frame.current);
+    if (playingRef.current) return;
+    if (iframeActiveRef.current && mountedRef.current) {
+      toggleIframePlayback(frame.current);
+      return;
+    }
+    const audio = audioRef.current;
+    if (audio && audio.src) {
+      const p = audio.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
     }
   }, []);
 
   const stop = useCallback(() => {
     trackerRef.current.reset();
     pausedByAppRef.current = false;
-    pendingPlayRef.current = false;
-    stopPlayback(frame.current);
+    pauseNativeAudio();
+    stopIframePlayback(frame.current);
+    setIframeActive(false);
+    iframeActiveRef.current = false;
     setPlaying(false);
     setPosition(0);
     setVisible(false);
     setMounted(false);
     opener.current?.focus();
     opener.current = null;
-  }, []);
+  }, [pauseNativeAudio]);
 
   const resetHistory = useCallback(() => {
     trackerRef.current.reset();
@@ -184,58 +478,97 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     return trackerRef.current.goBack(win, window);
   }, []);
 
-  // Preload first recommended track from /sona/api/v1/catalog for the Home widget
+  // Preload catalog playlist from /sona/api/v1/catalog for the Home widget
   useEffect(() => {
     const controller = new AbortController();
     fetch('/sona/api/v1/catalog', { cache: 'no-store', signal: controller.signal })
       .then(async (res) => {
         if (!res.ok) return;
         const data = await res.json();
-        const first = Array.isArray(data?.recommended) ? data.recommended[0] : null;
-        if (!first || controller.signal.aborted) return;
-        const title = typeof first.title === 'string' ? first.title : null;
-        const artist = typeof first.artist === 'string' ? first.artist : '';
-        const album = typeof first.album === 'string' ? first.album : undefined;
-        const artwork = cover(first.cover);
-        if (typeof first.duration === 'number' && first.duration > 0) {
+        if (controller.signal.aborted) return;
+        const tracks = parseCatalogTracks(data);
+        if (tracks.length === 0) return;
+        setPlaylist(tracks);
+        playlistRef.current = tracks;
+        const first = tracks[0];
+        setTrack((previous) =>
+          previous ?? {
+            id: first.id,
+            title: first.title,
+            artist: first.artist,
+            album: first.album,
+            artwork: first.artwork,
+          },
+        );
+        if (first.duration > 0) {
           setDuration((prev) => prev || first.duration);
         }
-        setTrack((previous) => previous ?? { title, artist, album, artwork });
       })
       .catch(() => {});
     return () => controller.abort();
   }, []);
 
-  // Keep listening while mounted so background playback updates the Home widget in real time.
+  // Sync MediaSession API for mobile lock-screen / notification controls
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || !track) return;
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: track.title || 'SONA',
+        artist: track.artist || 'HD2Lab',
+        album: track.album || 'SONA',
+        artwork: track.artwork
+          ? [{ src: new URL(track.artwork, location.origin).href, sizes: '256x256', type: 'image/webp' }]
+          : [],
+      });
+      navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
+      navigator.mediaSession.setActionHandler('play', () => {
+        if (!playingRef.current) toggle();
+      });
+      navigator.mediaSession.setActionHandler('pause', () => {
+        if (playingRef.current) toggle();
+      });
+      navigator.mediaSession.setActionHandler('previoustrack', previous);
+      navigator.mediaSession.setActionHandler('nexttrack', next);
+      navigator.mediaSession.setActionHandler('seekto', (details) => {
+        if (typeof details.seekTime === 'number') seek(details.seekTime);
+      });
+    } catch {
+      /* ignore unsupported MediaSession actions */
+    }
+  }, [track, playing, toggle, previous, next, seek]);
+
+  // Keep listening while SONA iframe is mounted so background playback updates the Home widget in real time.
   useEffect(() => {
     if (!mounted) return;
     const receive = (event: MessageEvent) => {
       const message = event.data;
       if (event.origin !== location.origin || event.source !== frame.current?.contentWindow || message?.type !== 'hd2music:state') return;
+      const isPlaying = Boolean(message.playing);
+      if (isPlaying) {
+        pauseNativeAudio();
+        setIframeActive(true);
+        iframeActiveRef.current = true;
+      }
+      if (!iframeActiveRef.current && !isPlaying) return;
       const title = typeof message.title === 'string' ? message.title : null;
       const artist = typeof message.artist === 'string' ? message.artist : '';
       const artwork = cover(message.artwork);
-      const isPlaying = Boolean(message.playing);
       setPlaying(isPlaying);
-      if (pendingPlayRef.current && message.ready && !isPlaying) {
-        pendingPlayRef.current = false;
-        togglePlayback(frame.current);
-      } else if (isPlaying) {
-        pendingPlayRef.current = false;
-      }
       if (typeof message.position === 'number' && Number.isFinite(message.position)) {
         setPosition(message.position);
       }
       if (typeof message.duration === 'number' && Number.isFinite(message.duration)) {
         setDuration(message.duration);
       }
-      setTrack((previous) => previous && previous.title === title && previous.artist === artist && previous.artwork === artwork
-        ? previous
-        : { title, artist, album: previous?.album, artwork });
+      setTrack((previous) =>
+        previous && previous.title === title && previous.artist === artist && previous.artwork === artwork
+          ? previous
+          : { title, artist, album: previous?.album, artwork },
+      );
     };
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
-  }, [mounted]);
+  }, [mounted, pauseNativeAudio]);
 
   return (
     <Context.Provider
@@ -244,12 +577,18 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         playing,
         position,
         duration,
+        trackIndex,
+        trackCount: playlist.length,
+        canSeek: !iframeActive && duration > 0,
         mounted,
         frame,
         visible,
         open,
         minimize,
         toggle,
+        previous,
+        next,
+        seek,
         pauseForApp,
         resumeAfterApp,
         stop,
@@ -289,7 +628,7 @@ export function MusicPlayerSurface({ desktop = false }: { desktop?: boolean }) {
         onClose={desktop ? stop : undefined}
         onReload={() => {
           resetHistory();
-          stopPlayback(frame.current);
+          stopIframePlayback(frame.current);
           setReloadSeq((sequence) => sequence + 1);
         }}
       />
@@ -308,7 +647,7 @@ export function MusicPlayerSurface({ desktop = false }: { desktop?: boolean }) {
 }
 
 export function MusicWidget() {
-  const { track, playing, position, duration, open, toggle } = useMusicLauncher();
+  const { track, playing, position, duration, trackIndex, trackCount, canSeek, open, toggle, previous, next, seek } = useMusicLauncher();
   const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {
@@ -330,25 +669,25 @@ export function MusicWidget() {
         />
       )}
       <div className="relative z-10 flex flex-col gap-2.5 p-1">
-        <div className="flex w-full min-w-0 items-center gap-3">
+        <div className="flex w-full min-w-0 items-center gap-2.5">
           <button
             type="button"
             onClick={open}
             aria-label="SONA 전체 플레이어 열기"
-            className="group flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left transition hover:opacity-95 focus-visible:outline-2 focus-visible:outline-violet-300"
+            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl text-left transition hover:opacity-95 focus-visible:outline-2 focus-visible:outline-violet-300"
           >
             {hasArt ? (
               <img
                 src={track!.artwork!}
                 alt=""
                 onError={() => setImgFailed(true)}
-                className={`size-13 shrink-0 rounded-xl object-cover shadow-lg ring-1 ${
+                className={`size-12 shrink-0 rounded-xl object-cover shadow-lg ring-1 ${
                   playing ? 'ring-violet-400/60' : 'ring-white/15'
                 }`}
               />
             ) : (
-              <span className="grid size-13 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-600/80 via-purple-700/80 to-indigo-900/90 text-violet-100 shadow-lg ring-1 ring-white/15">
-                <Disc3 className={`size-6 ${playing ? 'animate-spin' : ''}`} style={playing ? { animationDuration: '4s' } : undefined} aria-hidden />
+              <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-600/80 via-purple-700/80 to-indigo-900/90 text-violet-100 shadow-lg ring-1 ring-white/15">
+                <Disc3 className={`size-5 ${playing ? 'animate-spin' : ''}`} style={playing ? { animationDuration: '4s' } : undefined} aria-hidden />
               </span>
             )}
             <span className="min-w-0 flex-1">
@@ -360,9 +699,11 @@ export function MusicWidget() {
                     <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
                     재생 중
                   </span>
-                ) : (
-                  <span className="text-[10px] text-slate-400">추천 트랙</span>
-                )}
+                ) : trackCount > 0 ? (
+                  <span className="text-[10px] text-slate-400">
+                    {trackIndex + 1} / {trackCount}
+                  </span>
+                ) : null}
               </span>
               <strong className="mt-0.5 block truncate text-sm font-semibold text-white">
                 {track?.title || '음악 보관함'}
@@ -373,26 +714,65 @@ export function MusicWidget() {
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={toggle}
-            aria-label={playing ? '일시정지' : '재생'}
-            className="grid size-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white shadow-md shadow-violet-950/50 transition hover:brightness-110 active:scale-95 focus-visible:outline-2 focus-visible:outline-violet-300"
-          >
-            {playing ? <Pause className="size-4 fill-current" aria-hidden /> : <Play className="size-4 translate-x-[1px] fill-current" aria-hidden />}
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            {trackCount > 1 && (
+              <button
+                type="button"
+                onClick={previous}
+                aria-label="이전 곡"
+                className="grid size-8 place-items-center rounded-full text-slate-200 transition hover:bg-white/15 hover:text-white active:scale-95 focus-visible:outline-2 focus-visible:outline-violet-300"
+              >
+                <SkipBack className="size-4 fill-current" aria-hidden />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={toggle}
+              aria-label={playing ? '일시정지' : '재생'}
+              className="grid size-10 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white shadow-md shadow-violet-950/50 transition hover:brightness-110 active:scale-95 focus-visible:outline-2 focus-visible:outline-violet-300"
+            >
+              {playing ? <Pause className="size-4 fill-current" aria-hidden /> : <Play className="size-4 translate-x-[1px] fill-current" aria-hidden />}
+            </button>
+            {trackCount > 1 && (
+              <button
+                type="button"
+                onClick={next}
+                aria-label="다음 곡"
+                className="grid size-8 place-items-center rounded-full text-slate-200 transition hover:bg-white/15 hover:text-white active:scale-95 focus-visible:outline-2 focus-visible:outline-violet-300"
+              >
+                <SkipForward className="size-4 fill-current" aria-hidden />
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* Progress / Status Bar */}
+        {/* Interactive Playback Progress Bar */}
         <div className="flex items-center gap-2 px-0.5">
-          <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/15">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-violet-400 to-fuchsia-400 transition-[width] duration-300"
-              style={{ width: `${duration > 0 ? pct : playing ? 35 : 0}%` }}
-            />
+          <span className="w-8 shrink-0 font-mono text-[10px] text-slate-300">
+            {formatTime(position)}
+          </span>
+          <div className="relative flex h-4 flex-1 items-center">
+            <div className="h-1 w-full overflow-hidden rounded-full bg-white/15">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-violet-400 to-fuchsia-400 transition-[width] duration-150"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+            {canSeek && (
+              <input
+                type="range"
+                min={0}
+                max={duration}
+                step={0.5}
+                value={Math.min(duration, position)}
+                aria-label="재생 위치 탐색"
+                onChange={(e) => seek(Number(e.target.value))}
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+              />
+            )}
           </div>
-          <span className="shrink-0 font-mono text-[10px] text-slate-300">
-            {duration > 0 ? `${formatTime(position)} / ${formatTime(duration)}` : 'SONA ↗'}
+          <span className="w-8 shrink-0 text-right font-mono text-[10px] text-slate-400">
+            {duration > 0 ? formatTime(duration) : '--:--'}
           </span>
         </div>
       </div>
