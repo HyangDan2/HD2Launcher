@@ -1,5 +1,51 @@
 [
   {
+    "id": "sync-2026-12-03",
+    "version": "2026.12.03",
+    "date": "2026-12-03 00:23 KST",
+    "target": "Web-HQ",
+    "title": "04:00 정기 동기화 및 패치 기록",
+    "summary": "최근 24시간 동안 반영된 변경사항 9건을 기록했습니다.",
+    "changes": [
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/HyangDan2.github.io] chore(data): refresh the latest updates snapshot"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/HyangDan2.github.io] chore(data): refresh the latest updates snapshot"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/HyangDan2.github.io] chore(og): Web-HQ share card — Beyond Dimensions style (1200×630)"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/HyangDan2.github.io] chore(data): refresh the latest updates snapshot"
+      },
+      {
+        "type": "NEW",
+        "text": "[Web-HQ/HyangDan2.github.io] feat(web-hq): v3 simple landing — one-screen stage, hub strip, Updates drawer"
+      },
+      {
+        "type": "NEW",
+        "text": "[Launcher/HD2Launcher] feat(music): wire seamless track/position/autoplay handoff to SONA"
+      },
+      {
+        "type": "NEW",
+        "text": "[Launcher/HD2Launcher] feat(music): native HTML5 audio engine, prev/next/seek bar, and MediaSession for SONA widget"
+      },
+      {
+        "type": "FIX",
+        "text": "[Launcher/HD2Launcher] fix(music): play in background from widget without opening SONA, remove extra button"
+      },
+      {
+        "type": "NEW",
+        "text": "[Launcher/HD2Launcher] feat(ui,pwa): add PWA auto-update/refresh and redesign Photo & SONA widgets"
+      }
+    ]
+  },
+  {
     "id": "sync-2026-12-01",
     "version": "2026.12.01",
     "date": "2026-12-01 17:48 KST",
