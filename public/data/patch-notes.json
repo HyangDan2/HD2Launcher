@@ -1,5 +1,19 @@
 [
   {
+    "id": "sync-2026-12-04",
+    "version": "2026.12.04",
+    "date": "2026-12-04 05:02 KST",
+    "target": "Web-HQ",
+    "title": "04:00 정기 동기화 및 패치 기록",
+    "summary": "최근 24시간 동안 반영된 변경사항 1건을 기록했습니다.",
+    "changes": [
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/HyangDan2.github.io] chore(data): refresh the latest updates snapshot"
+      }
+    ]
+  },
+  {
     "id": "sync-2026-12-03",
     "version": "2026.12.03",
     "date": "2026-12-03 00:23 KST",
