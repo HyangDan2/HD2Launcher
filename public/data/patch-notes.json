@@ -1,5 +1,39 @@
 [
   {
+    "id": "sync-2026-12-09",
+    "version": "2026.12.09",
+    "date": "2026-12-09 12:59 KST",
+    "target": "Web-HQ",
+    "title": "04:00 정기 동기화 및 패치 기록",
+    "summary": "최근 24시간 동안 반영된 변경사항 6건을 기록했습니다.",
+    "changes": [
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/HyangDan2.github.io] chore(data): refresh the latest updates snapshot"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/HyangDan2.github.io] chore(data): refresh the latest updates snapshot"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/diary] post(notes): publish OpenAI LLM workshop and five sequence diagrams"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/diary] edit(notes): rewrite CSS and LLM guides around practical examples (#44)"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/diary] post: CSS·UI·컴포넌트 네 장 요약 (KO/EN) (#43)"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/diary] post: an LLM app in five pictures (KO + EN, 2026-12-09) (#42)"
+      }
+    ]
+  },
+  {
     "id": "sync-2026-12-08",
     "version": "2026.12.08",
     "date": "2026-12-08 15:19 KST",
