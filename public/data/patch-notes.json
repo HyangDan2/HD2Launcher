@@ -1,5 +1,23 @@
 [
   {
+    "id": "sync-2026-12-10",
+    "version": "2026.12.10",
+    "date": "2026-12-10 16:59 KST",
+    "target": "Web-HQ",
+    "title": "04:00 정기 동기화 및 패치 기록",
+    "summary": "최근 24시간 동안 반영된 변경사항 2건을 기록했습니다.",
+    "changes": [
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/HyangDan2.github.io] chore(data): refresh the latest updates snapshot"
+      },
+      {
+        "type": "NEW",
+        "text": "[Web-HQ/diary] Add the four frontend beginner labs to Diary (#46)"
+      }
+    ]
+  },
+  {
     "id": "sync-2026-12-09",
     "version": "2026.12.09",
     "date": "2026-12-09 12:59 KST",
