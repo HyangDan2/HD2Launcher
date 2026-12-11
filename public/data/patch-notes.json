@@ -1,5 +1,51 @@
 [
   {
+    "id": "sync-2026-12-11",
+    "version": "2026.12.11",
+    "date": "2026-12-11 18:32 KST",
+    "target": "Web-HQ",
+    "title": "04:00 정기 동기화 및 패치 기록",
+    "summary": "최근 24시간 동안 반영된 변경사항 9건을 기록했습니다.",
+    "changes": [
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/HyangDan2.github.io] chore(data): refresh the latest updates snapshot"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/HyangDan2.github.io] chore(data): refresh the latest updates snapshot"
+      },
+      {
+        "type": "FIX",
+        "text": "[Web-HQ/HyangDan2.github.io] fix(header): 모바일 헤더 버튼 순서 교정 — 테마 토글 좌측, 햄버거 최우측 (#106)"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/ApplicationHub] refactor(hero): Pick 히어로 섹션 완전 제거 — 내비 아래에서 카탈로그 즉시 시작 (#44)"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/ApplicationHub] docs: hosted acceptance for the Rúna card (14 apps live)"
+      },
+      {
+        "type": "NEW",
+        "text": "[Web-HQ/ApplicationHub] feat(catalog): register Rúna (PKPilot0025) on the app shelf"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/GameHub] refactor(hero): Pick 히어로 섹션 완전 제거 — 내비 아래에서 게임 카드 즉시 시작 (#30)"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/TechnicalHub] refactor(hero): Pick 히어로 섹션 완전 제거 — 내비 아래에서 검색·프로젝트 카드 즉시 시작 (#35)"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/diary] Remove the menus above the home list and move categories under it (#47)"
+      }
+    ]
+  },
+  {
     "id": "sync-2026-12-10",
     "version": "2026.12.10",
     "date": "2026-12-10 16:59 KST",
