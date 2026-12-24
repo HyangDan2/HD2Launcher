@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T23:36:55.447Z",
+  "updatedAt": "2026-12-24T23:19:21.003Z",
   "apps": [
     {
       "id": "webhq-main",
@@ -126,14 +126,14 @@
       "thumbnailUrl": "https://hyangdan2.github.io/ApplicationHub/assets/apps/markdown-viewer.jpg"
     },
     {
-      "id": "app-ljoma",
-      "name": "LJÓMA",
+      "id": "app-sonalux",
+      "name": "SONALUX",
       "subtitle": "Music visualization and playlist video studio.",
       "category": "web-hq",
       "iconName": "AppWindow",
       "gradient": "from-lime-400 via-emerald-500 to-green-600",
-      "url": "https://hyangdan2.github.io/PKPilot0021/",
-      "thumbnailUrl": "https://hyangdan2.github.io/ApplicationHub/assets/apps/ljoma.jpg"
+      "url": "https://hd2lab.duckdns.org/sonalux/",
+      "thumbnailUrl": "https://hyangdan2.github.io/ApplicationHub/assets/apps/sonalux.jpg"
     },
     {
       "id": "app-machine-learning-lab",
