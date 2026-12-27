@@ -1,5 +1,43 @@
 [
   {
+    "id": "sync-2026-12-28",
+    "version": "2026.12.28",
+    "date": "2026-12-28 07:44 KST",
+    "target": "Web-HQ",
+    "title": "04:00 정기 동기화 및 패치 기록",
+    "summary": "최근 24시간 동안 반영된 변경사항 7건을 기록했습니다.",
+    "changes": [
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/HyangDan2.github.io] chore(data): refresh the latest updates snapshot"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/HyangDan2.github.io] chore(data): refresh the latest updates snapshot"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/HyangDan2.github.io] chore(meta): sync OG/Twitter tags across remaining 8 Web-HQ pages (#109)"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/HyangDan2.github.io] chore(data): refresh the latest updates snapshot"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/HyangDan2.github.io] chore(meta): sync Web-HQ OG/Twitter tags with HD2Lab tone and bump OG image cache buster (#108)"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/HyangDan2.github.io] chore(data): refresh the latest updates snapshot"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/HyangDan2.github.io] chore(web-hq): remove unused Analysis link from footer (#107)"
+      }
+    ]
+  },
+  {
     "id": "sync-2026-12-27",
     "version": "2026.12.27",
     "date": "2026-12-27 07:34 KST",
