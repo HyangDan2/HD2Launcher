@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-29T02:07:46.645Z",
+  "updatedAt": "2026-12-30T00:01:34.759Z",
   "apps": [
     {
       "id": "webhq-main",
@@ -196,12 +196,23 @@
       "thumbnailUrl": "https://hyangdan2.github.io/ApplicationHub/assets/apps/mynda-ljosa.jpg"
     },
     {
+      "id": "game-hd2cops",
+      "name": "HD2Cops",
+      "subtitle": "Bugs in the Hyperdimension Bar",
+      "category": "game",
+      "iconName": "Gamepad2",
+      "gradient": "from-fuchsia-500 via-purple-600 to-indigo-700",
+      "url": "https://hyangdan2.github.io/CLDPilot0002/",
+      "thumbnailUrl": "https://hyangdan2.github.io/GameHub/assets/games/hd2cops.webp",
+      "allowZoom": true
+    },
+    {
       "id": "game-valkyrie-eira",
       "name": "VALKYRIE EIRA",
       "subtitle": "Skybreak",
       "category": "game",
       "iconName": "Gamepad2",
-      "gradient": "from-fuchsia-500 via-purple-600 to-indigo-700",
+      "gradient": "from-rose-500 via-red-600 to-orange-600",
       "url": "https://hyangdan2.github.io/AGPilot0001/",
       "thumbnailUrl": "https://hyangdan2.github.io/GameHub/assets/games/valkyrie-eira.webp",
       "allowZoom": true
@@ -212,7 +223,7 @@
       "subtitle": "Find your frequency.",
       "category": "game",
       "iconName": "Gamepad2",
-      "gradient": "from-rose-500 via-red-600 to-orange-600",
+      "gradient": "from-cyan-500 via-blue-600 to-indigo-700",
       "url": "https://hyangdan2.github.io/CDXPilot0004/",
       "thumbnailUrl": "https://hyangdan2.github.io/GameHub/assets/games/particle-beat.webp",
       "allowZoom": true
@@ -223,7 +234,7 @@
       "subtitle": "The Ashen Gate",
       "category": "game",
       "iconName": "Gamepad2",
-      "gradient": "from-cyan-500 via-blue-600 to-indigo-700",
+      "gradient": "from-emerald-500 via-teal-600 to-cyan-700",
       "url": "https://hyangdan2.github.io/CDXPilot0005/",
       "thumbnailUrl": "https://hyangdan2.github.io/GameHub/assets/games/valkyrie.webp",
       "allowZoom": true
@@ -234,7 +245,7 @@
       "subtitle": "Momo’s Little Café",
       "category": "game",
       "iconName": "Gamepad2",
-      "gradient": "from-emerald-500 via-teal-600 to-cyan-700",
+      "gradient": "from-fuchsia-500 via-purple-600 to-indigo-700",
       "url": "https://hyangdan2.github.io/CDXPilot0006/",
       "thumbnailUrl": "https://hyangdan2.github.io/GameHub/assets/games/chibilink.webp",
       "allowZoom": true

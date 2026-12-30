@@ -1,5 +1,27 @@
 [
   {
+    "id": "sync-2026-12-30",
+    "version": "2026.12.30",
+    "date": "2026-12-30 09:01 KST",
+    "target": "Web-HQ",
+    "title": "04:00 정기 동기화 및 패치 기록",
+    "summary": "최근 24시간 동안 반영된 변경사항 3건을 기록했습니다.",
+    "changes": [
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/HyangDan2.github.io] chore(data): refresh the latest updates snapshot"
+      },
+      {
+        "type": "IMPROVE",
+        "text": "[Web-HQ/HyangDan2.github.io] chore(data): refresh the latest updates snapshot"
+      },
+      {
+        "type": "NEW",
+        "text": "[Web-HQ/GameHub] feat(games): add HD2Cops to the catalog and the Play menu (#31)"
+      }
+    ]
+  },
+  {
     "id": "sync-2026-12-29",
     "version": "2026.12.29",
     "date": "2026-12-29 11:07 KST",
